@@ -1,0 +1,5 @@
+---
+- name: Deploy node_exporter, krovad_exporter, Prometheus, and Grafana across the fleet
+  hosts: seed_nodes:app_host:monitoring_host
+  roles:
+    - monitoring

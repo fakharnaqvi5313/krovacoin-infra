@@ -1,0 +1,71 @@
+---
+# sipa/bitcoin-seeder -- the standard Bitcoin-family DNS seed crawler, used (with the coin's own
+# network params passed at runtime) by essentially every Bitcoin-derived altcoin, including PIVX
+# and its forks. This particular fork is fully CLI-parameterized (--magic, --p2port, --seed,
+# etc.) -- confirmed by reading its actual main.cpp -- so no source patching is needed, just the
+# right runtime flags (see templates/dnsseed.service.j2).
+
+- name: Install dnsseed build dependencies
+  ansible.builtin.apt:
+    name: "{{ dnsseed_build_deps }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Clone/update bitcoin-seeder
+  ansible.builtin.git:
+    repo: "{{ dnsseed_upstream_repo }}"
+    dest: "{{ dnsseed_src_dir }}"
+    version: master
+  become: true
+  become_user: "{{ krova_service_user }}"
+  register: dnsseed_checkout
+
+- name: Check whether dnsseed is already built
+  ansible.builtin.stat:
+    path: "{{ dnsseed_src_dir }}/dnsseed"
+  register: dnsseed_binary
+
+- name: Build dnsseed
+  ansible.builtin.command: make
+  args:
+    chdir: "{{ dnsseed_src_dir }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+  # Only reached when checkout.changed or the binary is missing (see the `when` above this
+  # block) -- when it runs, it's always a real change, so this is accurate, not a cop-out.
+  changed_when: true
+  when: dnsseed_checkout.changed or not dnsseed_binary.stat.exists
+
+- name: Symlink dnsseed onto PATH
+  ansible.builtin.file:
+    src: "{{ dnsseed_src_dir }}/dnsseed"
+    dest: /usr/local/bin/krovacoin-dnsseed
+    state: link
+    force: true
+
+- name: Ensure dnsseed working directory exists (it stores its peer db here)
+  ansible.builtin.file:
+    path: "/home/{{ krova_service_user }}/.dnsseed"
+    state: directory
+    owner: "{{ krova_service_user }}"
+    group: "{{ krova_service_user }}"
+    mode: "0700"
+
+- name: Deploy dnsseed systemd unit
+  ansible.builtin.template:
+    src: dnsseed.service.j2
+    dest: /etc/systemd/system/krovacoin-dnsseed.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd (dnsseed)
+    - Restart dnsseed
+
+- name: Enable and start dnsseed
+  ansible.builtin.systemd:
+    name: krovacoin-dnsseed
+    enabled: true
+    state: started
+    daemon_reload: true

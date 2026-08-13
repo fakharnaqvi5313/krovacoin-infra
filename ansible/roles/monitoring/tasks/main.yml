@@ -1,0 +1,11 @@
+---
+- name: Install node_exporter (every host in this fleet)
+  ansible.builtin.include_tasks: node_exporter.yml
+
+- name: Install krovad_exporter (any host actually running krovad)
+  ansible.builtin.include_tasks: krovad_exporter.yml
+  when: "'seed_nodes' in group_names or 'app_host' in group_names"
+
+- name: Install Prometheus + Grafana (the monitoring host only)
+  ansible.builtin.include_tasks: prometheus_grafana.yml
+  when: "'monitoring_host' in group_names"

@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars (gitignored) and fill in real values before ever running `apply`.
+# Credentials come from https://new.contabo.com/account/security ("account secret").
+
+contabo_client_id     = "CHANGE_ME"
+contabo_client_secret = "CHANGE_ME"
+contabo_api_user      = "CHANGE_ME" # your Contabo account email
+contabo_api_password  = "CHANGE_ME"
+
+ssh_public_key = "ssh-ed25519 AAAA... krovacoin-seed-fleet"
+
+# Confirm these two against your actual Contabo account/catalog before applying --
+# `terraform plan` will fail loudly if either is wrong, not silently provision the wrong thing.
+product_id = "CHANGE_ME" # e.g. a small Cloud VPS SKU
+image_id   = "CHANGE_ME" # Ubuntu 24.04 LTS image ID

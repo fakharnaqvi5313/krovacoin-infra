@@ -1,0 +1,71 @@
+---
+# Deploys explorer + postgres + indexer + wallet-api from krovacoin-explorer's OWN
+# docker-compose.vps.yml -- that file already exists, is tested, and (as of this repo's writing)
+# also builds the wallet-api service from a sibling ../krovacoin-web-wallet/api directory, so
+# both repos are cloned here as siblings to match its relative build context.
+
+- name: Clone/update krovacoin-explorer
+  ansible.builtin.git:
+    repo: "{{ krova_repos.explorer }}"
+    dest: "{{ explorer_src_dir }}"
+    version: "{{ explorer_git_ref }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+
+- name: Clone/update krovacoin-web-wallet (sibling dir -- wallet-api's build context)
+  ansible.builtin.git:
+    repo: "{{ krova_repos.web_wallet }}"
+    dest: "{{ web_wallet_src_dir }}"
+    version: "{{ web_wallet_git_ref }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+
+# KROVAD_RPC_PASSWORD is the one secret docker-compose.vps.yml already parameterizes via env var
+# (it uses `${KROVAD_RPC_PASSWORD:?...}`, correctly refusing to start without it) -- docker
+# compose auto-loads a .env file next to the compose file, so that's where this goes, sourced
+# from the vault rather than committed.
+#
+# NOTE, flagged for the user rather than silently fixed here: wallet-api's own DATABASE_URL in
+# the current docker-compose.vps.yml has its krova_wallet_ro Postgres password hardcoded
+# in-line, NOT parameterized like KROVAD_RPC_PASSWORD is -- a real plaintext secret sitting in
+# that repo's git history today. Fixing it means editing krovacoin-explorer itself (out of this
+# repo's scope, which wraps that compose file rather than rewriting it) -- worth a follow-up
+# there specifically, and worth rotating that password regardless of when the code fix lands.
+- name: Deploy the explorer stack's .env file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ explorer_src_dir }}/.env"
+    owner: "{{ krova_service_user }}"
+    group: "{{ krova_service_user }}"
+    mode: "0600"
+
+- name: Bring up the explorer stack
+  ansible.builtin.command: docker compose -f docker-compose.vps.yml up -d --build
+  args:
+    chdir: "{{ explorer_src_dir }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+  environment:
+    KROVAD_RPC_PASSWORD: "{{ vault_krovad_rpc_password }}"
+  # `docker compose up` is itself idempotent (won't recreate unchanged containers); Ansible has
+  # no clean way to detect that from the command's exit code alone, so this always reports
+  # changed rather than silently claiming "ok" when a rebuild actually happened.
+  changed_when: true
+
+- name: Wait for the explorer web service to answer
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ krova_ports.explorer_web }}/api/v1/supply"
+    status_code: 200
+  register: explorer_health
+  until: explorer_health.status == 200
+  retries: 12
+  delay: 5
+
+- name: Wait for the wallet-api service to answer
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ krova_ports.wallet_api }}/health"
+    status_code: 200
+  register: wallet_api_health
+  until: wallet_api_health.status == 200
+  retries: 12
+  delay: 5

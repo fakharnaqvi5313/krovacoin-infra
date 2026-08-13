@@ -1,0 +1,13 @@
+---
+# Top-level entry point: everything, in dependency order. Prefer running the individual
+# playbooks (harden.yml, deploy-seed-node.yml, deploy-services.yml, deploy-monitoring.yml)
+# directly during rollout so each stage can be reviewed before the next runs -- this file is for
+# a known-good fleet's routine reconciliation, not usually the first real run.
+- name: Harden every host
+  ansible.builtin.import_playbook: harden.yml
+- name: Deploy krovad + dnsseed
+  ansible.builtin.import_playbook: deploy-seed-node.yml
+- name: Deploy the explorer + wallet-api + website stacks
+  ansible.builtin.import_playbook: deploy-services.yml
+- name: Deploy monitoring
+  ansible.builtin.import_playbook: deploy-monitoring.yml

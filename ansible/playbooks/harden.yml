@@ -1,0 +1,7 @@
+---
+- name: Harden every host in the fleet
+  hosts: seed_nodes:dnsseed:app_host:monitoring_host
+  vars:
+    hardening_extra_tcp_ports: "{{ krova_extra_ports | default([]) }}"
+  roles:
+    - common_hardening

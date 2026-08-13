@@ -1,0 +1,9 @@
+---
+- name: Reload systemd (dnsseed)
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart dnsseed
+  ansible.builtin.systemd:
+    name: krovacoin-dnsseed
+    state: restarted

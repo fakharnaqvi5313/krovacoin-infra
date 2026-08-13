@@ -1,0 +1,27 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=krovad Prometheus exporter
+After=network-online.target krovad.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ krova_service_user }}
+Group={{ krova_service_user }}
+Environment=RPC_HOST=127.0.0.1
+Environment=RPC_PORT={{ (krova_network == 'testnet') | ternary(krova_ports.krovad_rpc_testnet, krova_ports.krovad_rpc_mainnet) }}
+Environment=RPC_USER={{ vault_krovad_rpc_user }}
+Environment=RPC_PASSWORD={{ vault_krovad_rpc_password }}
+Environment=LISTEN_PORT={{ krova_ports.krovad_exporter }}
+Environment=POLL_INTERVAL_SECONDS={{ monitoring_krovad_exporter_poll_interval_seconds }}
+ExecStart={{ monitoring_krovad_exporter_src_dir }}/venv/bin/python {{ monitoring_krovad_exporter_src_dir }}/exporter.py
+
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

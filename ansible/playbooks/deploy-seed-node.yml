@@ -1,0 +1,10 @@
+---
+- name: Deploy krovad + dnsseed to the seed fleet
+  hosts: seed_nodes
+  roles:
+    - krovad_node
+
+- name: Deploy the DNS seed crawler
+  hosts: dnsseed
+  roles:
+    - dnsseed

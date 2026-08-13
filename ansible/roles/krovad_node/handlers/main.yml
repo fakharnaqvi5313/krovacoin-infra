@@ -1,0 +1,9 @@
+---
+- name: Reload systemd (krovad_node)
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart krovad
+  ansible.builtin.systemd:
+    name: krovad
+    state: restarted

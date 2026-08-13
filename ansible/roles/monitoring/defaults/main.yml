@@ -1,0 +1,13 @@
+---
+monitoring_node_exporter_version: "1.8.2"
+monitoring_node_exporter_arch: "linux-amd64"
+
+monitoring_krovad_exporter_src_dir: "/home/{{ krova_service_user }}/krovacoin-infra-monitoring/krovad_exporter"
+monitoring_krovad_exporter_poll_interval_seconds: 15
+
+monitoring_prometheus_version: "2.54.1"
+monitoring_prometheus_data_dir: /var/lib/prometheus
+monitoring_prometheus_config_dir: /etc/prometheus
+monitoring_prometheus_retention: 30d
+
+monitoring_grafana_admin_user: admin

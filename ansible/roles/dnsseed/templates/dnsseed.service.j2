@@ -1,0 +1,34 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=KrovaCoin DNS seed crawler (bitcoin-seeder)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ krova_service_user }}
+Group={{ krova_service_user }}
+WorkingDirectory=/home/{{ krova_service_user }}/.dnsseed
+ExecStart=/usr/local/bin/krovacoin-dnsseed \
+  -h {{ dnsseed_hostname }} \
+  -n {{ dnsseed_nameserver }} \
+  -m {{ dnsseed_mailbox }} \
+  -s {{ dnsseed_bootstrap_peer }} \
+  --p2port {{ dnsseed_p2p_port }} \
+  --magic {{ dnsseed_magic_bytes }}
+
+Restart=on-failure
+RestartSec=10
+
+# Binding UDP/53 needs CAP_NET_BIND_SERVICE -- granted explicitly here rather than running the
+# whole process as root, keeping it consistent with the rest of the fleet's non-root service
+# model (see common-hardening).
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/home/{{ krova_service_user }}/.dnsseed
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

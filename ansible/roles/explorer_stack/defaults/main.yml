@@ -1,0 +1,9 @@
+---
+explorer_git_ref: main
+explorer_src_dir: "/home/{{ krova_service_user }}/krovacoin-explorer"
+# The compose file's wallet-api service builds from `../krovacoin-web-wallet/api` (a *relative*
+# path baked into docker-compose.vps.yml) -- these two repos must be cloned as sibling
+# directories under the same parent for that build context to resolve. Not a choice this role
+# makes; a fact about the existing compose file it has to respect.
+web_wallet_git_ref: main
+web_wallet_src_dir: "/home/{{ krova_service_user }}/krovacoin-web-wallet"

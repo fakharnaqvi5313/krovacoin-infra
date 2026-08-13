@@ -1,0 +1,12 @@
+---
+krova_extra_ports:
+  - port: 80
+    comment: nginx http
+  - port: 443
+    comment: nginx https
+  - port: "{{ krova_ports.explorer_web }}"
+    comment: krovacoin-explorer web
+  - port: "{{ krova_ports.website }}"
+    comment: krovacoin-website
+  - port: "{{ krova_ports.wallet_api }}"
+    comment: wallet-api

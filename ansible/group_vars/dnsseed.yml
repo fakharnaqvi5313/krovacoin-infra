@@ -1,0 +1,8 @@
+---
+# Matches seed_nodes.yml's own choice -- see its comment on why testnet comes first.
+krova_network: testnet
+
+krova_extra_ports:
+  - port: "{{ krova_ports.dnsseed_dns }}"
+    proto: udp
+    comment: dnsseed UDP/53

@@ -1,0 +1,14 @@
+---
+# One deliberate rule override, not a blanket suppression -- everything else ansible-lint flags
+# in this repo gets fixed, not silenced.
+#
+# var-naming[no-role-prefix] wants every role variable prefixed with its role's own name. Applied
+# to `monitoring` (a generic name) that reads fine -- monitoring_prometheus_version, etc. -- so
+# that role's vars ARE prefixed. Applied to krovad_node/explorer_stack/website_stack, whose names
+# already largely restate the variable's own subject, it produces genuinely worse names
+# (krovad_node_krovad_src_dir, explorer_stack_explorer_git_ref) rather than clearer ones -- so
+# this rule is skipped project-wide instead of skipped-per-role, which ansible-lint doesn't
+# support cleanly, and the existing krovad_*/explorer_*/website_*/hardening_* prefixes are kept
+# as the real, if less mechanically-enforced, collision-avoidance scheme.
+skip_list:
+  - var-naming[no-role-prefix]

@@ -1,0 +1,25 @@
+---
+hardening_ssh_port: 22
+
+# Merged with group_vars-provided lists (e.g. seed_nodes adds the krovad P2P port) at the
+# playbook level via `hardening_extra_tcp_ports`; this role only assumes SSH by default.
+hardening_extra_tcp_ports: []
+
+hardening_fail2ban_bantime: 3600
+hardening_fail2ban_findtime: 600
+hardening_fail2ban_maxretry: 5
+
+hardening_unattended_upgrades_auto_reboot: false
+hardening_unattended_upgrades_auto_reboot_time: "03:00"
+
+# Key-only for both accounts. Root stays reachable (matches how every host in this fleet is
+# already operated -- see ~/.ssh/krovacoin_vps) rather than disabling it outright, which would
+# break the existing operational workflow; password auth is what's actually being closed off.
+hardening_permit_root_login: prohibit-password
+
+# Kept enabled by default: this project's own workflow already relies on local (-L) SSH port
+# forwarding for ad-hoc RPC/Postgres tunnels during debugging (e.g. every regtest/testnet
+# investigation this session used one) -- disabling it would break a real, established practice,
+# not just a theoretical convenience. Set to "no" per-host-group if a given box genuinely never
+# needs it.
+hardening_allow_tcp_forwarding: "yes"

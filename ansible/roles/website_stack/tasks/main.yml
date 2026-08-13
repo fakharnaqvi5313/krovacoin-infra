@@ -1,0 +1,60 @@
+---
+- name: Clone/update krovacoin-website
+  ansible.builtin.git:
+    repo: "{{ krova_repos.website }}"
+    dest: "{{ website_src_dir }}"
+    version: "{{ website_git_ref }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+
+# EXPLORER_URL must be a --build-arg, not just a `docker run -e` -- see the fix in the
+# repo's own Dockerfile (ARG EXPLORER_URL / ENV EXPLORER_URL=$EXPLORER_URL added ahead of
+# `pnpm build`) and its comment explaining why every prerendered page needs it at build time.
+- name: Build the website image
+  ansible.builtin.command: >
+    docker build
+    --build-arg EXPLORER_URL={{ website_explorer_url }}
+    -t krovacoin-website .
+  args:
+    chdir: "{{ website_src_dir }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+  changed_when: true # `docker build` always re-runs; see explorer_stack's own note on why
+
+- name: Verify EXPLORER_URL was actually baked into the built image
+  ansible.builtin.command: >
+    docker run --rm krovacoin-website
+    grep -r {{ website_explorer_url }} dist/client/ -l
+  register: website_url_check
+  changed_when: false
+  become: true
+  become_user: "{{ krova_service_user }}"
+
+- name: Stop and remove any previous website container
+  community.docker.docker_container:
+    name: krovacoin-website
+    state: absent
+  become: true
+  become_user: "{{ krova_service_user }}"
+
+- name: Run the website container
+  community.docker.docker_container:
+    name: krovacoin-website
+    image: krovacoin-website
+    state: started
+    restart_policy: unless-stopped
+    ports:
+      - "{{ krova_ports.website }}:{{ krova_ports.website }}"
+    env:
+      EXPLORER_URL: "{{ website_explorer_url }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+
+- name: Wait for the website to answer
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ krova_ports.website }}/"
+    status_code: 200
+  register: website_health
+  until: website_health.status == 200
+  retries: 12
+  delay: 5

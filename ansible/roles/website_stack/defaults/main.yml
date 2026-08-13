@@ -1,0 +1,4 @@
+---
+website_git_ref: main
+website_src_dir: "/home/{{ krova_service_user }}/krovacoin-website"
+website_explorer_url: https://explorer.krovacoin.com

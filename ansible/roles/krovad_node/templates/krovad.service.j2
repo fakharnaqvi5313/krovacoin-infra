@@ -1,0 +1,26 @@
+{{ ansible_managed | comment }}
+[Unit]
+Description=KrovaCoin daemon ({{ krova_network }})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ krova_service_user }}
+Group={{ krova_service_user }}
+ExecStart=/usr/local/bin/krovad -datadir={{ krovad_data_dir }}{% for arg in krova_krovad_extra_args | default([]) %} {{ arg }}{% endfor %}
+
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+
+# Sandboxing -- this is exactly the kind of hardening a service running as a non-root user
+# should get, on top of (not instead of) the user separation itself.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ krovad_data_dir }}
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

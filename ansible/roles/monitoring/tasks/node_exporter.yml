@@ -1,0 +1,68 @@
+---
+- name: Create node_exporter system user
+  ansible.builtin.user:
+    name: node_exporter
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Download node_exporter
+  vars:
+    node_exporter_tarball: "node_exporter-{{ monitoring_node_exporter_version }}.{{ monitoring_node_exporter_arch }}"
+  ansible.builtin.unarchive:
+    src: "https://github.com/prometheus/node_exporter/releases/download/v{{ monitoring_node_exporter_version }}/{{ node_exporter_tarball }}.tar.gz"
+    dest: /tmp
+    remote_src: true
+    creates: "/tmp/node_exporter-{{ monitoring_node_exporter_version }}.{{ monitoring_node_exporter_arch }}/node_exporter"
+
+- name: Install the node_exporter binary
+  ansible.builtin.copy:
+    src: "/tmp/node_exporter-{{ monitoring_node_exporter_version }}.{{ monitoring_node_exporter_arch }}/node_exporter"
+    dest: /usr/local/bin/node_exporter
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+
+- name: Deploy node_exporter systemd unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/node_exporter.service
+    content: |
+      {{ ansible_managed | comment }}
+      [Unit]
+      Description=Prometheus node_exporter
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=simple
+      User=node_exporter
+      Group=node_exporter
+      ExecStart=/usr/local/bin/node_exporter --web.listen-address=:{{ krova_ports.node_exporter }}
+      Restart=on-failure
+      NoNewPrivileges=true
+      ProtectSystem=strict
+      ProtectHome=true
+
+      [Install]
+      WantedBy=multi-user.target
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd (monitoring)
+
+- name: Allow node_exporter's port from the monitoring host only
+  community.general.ufw:
+    rule: allow
+    port: "{{ krova_ports.node_exporter }}"
+    proto: tcp
+    from_ip: "{{ hostvars[groups['monitoring_host'][0]].ansible_host }}"
+    comment: node_exporter (monitoring host only)
+  when: groups['monitoring_host'] is defined and groups['monitoring_host'] | length > 0
+
+- name: Enable and start node_exporter
+  ansible.builtin.systemd:
+    name: node_exporter
+    enabled: true
+    state: started
+    daemon_reload: true

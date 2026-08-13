@@ -1,0 +1,56 @@
+# Copy this to hosts.yml (gitignored) and fill in real IPs once nodes exist.
+# Seed-node IPs are meant to come from `terraform output -json seed_node_ips` (see
+# terraform/contabo/outputs.tf) rather than being hand-typed here long-term -- this file is the
+# manually-edited starting point until that wiring exists.
+all:
+  children:
+    seed_nodes:
+      hosts:
+        seed1.krovacoin.com:
+          ansible_host: 203.0.113.1
+          krova_region: eu-central
+        seed2.krovacoin.com:
+          ansible_host: 203.0.113.2
+          krova_region: eu-central
+        seed3.krovacoin.com:
+          ansible_host: 203.0.113.3
+          krova_region: us-central
+        seed4.krovacoin.com:
+          ansible_host: 203.0.113.4
+          krova_region: us-central
+        seed5.krovacoin.com:
+          ansible_host: 203.0.113.5
+          krova_region: asia-east
+        seed6.krovacoin.com:
+          ansible_host: 203.0.113.6
+          krova_region: asia-east
+      vars:
+        ansible_user: root
+
+    dnsseed:
+      hosts:
+        dnsseed.krovacoin.com:
+          ansible_host: 203.0.113.10
+      vars:
+        ansible_user: root
+
+    # The box that runs explorer + wallet-api + website today (currently the single shared VPS,
+    # 169.58.129.247 -- see krovacoin-explorer/docker-compose.vps.yml for what's already deployed
+    # there natively vs in Docker). A dedicated app host is a straightforward later split; nothing
+    # here assumes it has to stay combined.
+    app_host:
+      hosts:
+        app.krovacoin.com:
+          ansible_host: 169.58.129.247
+      vars:
+        ansible_user: root
+
+    monitoring_host:
+      hosts:
+        monitoring.krovacoin.com:
+          ansible_host: 169.58.129.247 # same box for now; split out once real traffic exists
+      vars:
+        ansible_user: root
+
+  vars:
+    ansible_python_interpreter: /usr/bin/python3

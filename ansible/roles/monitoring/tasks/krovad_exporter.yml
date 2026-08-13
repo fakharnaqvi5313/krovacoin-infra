@@ -1,0 +1,66 @@
+---
+- name: Install python3-venv
+  ansible.builtin.apt:
+    name: python3-venv
+    state: present
+
+- name: Ensure the krovad_exporter source directory exists
+  ansible.builtin.file:
+    path: "{{ monitoring_krovad_exporter_src_dir }}"
+    state: directory
+    owner: "{{ krova_service_user }}"
+    group: "{{ krova_service_user }}"
+    mode: "0755"
+
+- name: Deploy krovad_exporter source
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../monitoring/krovad_exporter/{{ item }}"
+    dest: "{{ monitoring_krovad_exporter_src_dir }}/{{ item }}"
+    owner: "{{ krova_service_user }}"
+    group: "{{ krova_service_user }}"
+    mode: "0644"
+  loop:
+    - exporter.py
+    - requirements.txt
+  notify: Restart krovad_exporter
+
+- name: Create the krovad_exporter virtualenv
+  ansible.builtin.command: "python3 -m venv {{ monitoring_krovad_exporter_src_dir }}/venv"
+  args:
+    creates: "{{ monitoring_krovad_exporter_src_dir }}/venv/bin/python"
+  become: true
+  become_user: "{{ krova_service_user }}"
+
+- name: Install krovad_exporter's Python dependencies
+  ansible.builtin.pip:
+    requirements: "{{ monitoring_krovad_exporter_src_dir }}/requirements.txt"
+    virtualenv: "{{ monitoring_krovad_exporter_src_dir }}/venv"
+  become: true
+  become_user: "{{ krova_service_user }}"
+
+- name: Deploy krovad_exporter systemd unit
+  ansible.builtin.template:
+    src: krovad_exporter.service.j2
+    dest: /etc/systemd/system/krovad_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd (monitoring)
+    - Restart krovad_exporter
+
+- name: Allow krovad_exporter's port from the monitoring host only
+  community.general.ufw:
+    rule: allow
+    port: "{{ krova_ports.krovad_exporter }}"
+    proto: tcp
+    from_ip: "{{ hostvars[groups['monitoring_host'][0]].ansible_host }}"
+    comment: krovad_exporter (monitoring host only)
+  when: groups['monitoring_host'] is defined and groups['monitoring_host'] | length > 0
+
+- name: Enable and start krovad_exporter
+  ansible.builtin.systemd:
+    name: krovad_exporter
+    enabled: true
+    state: started
+    daemon_reload: true

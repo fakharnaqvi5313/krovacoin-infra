@@ -1,0 +1,186 @@
+---
+# --- Prometheus ---
+
+- name: Create prometheus system user
+  ansible.builtin.user:
+    name: prometheus
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Create Prometheus directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: prometheus
+    group: prometheus
+    mode: "0755"
+  loop:
+    - "{{ monitoring_prometheus_config_dir }}"
+    - "{{ monitoring_prometheus_data_dir }}"
+
+- name: Download Prometheus
+  vars:
+    prometheus_tarball: "prometheus-{{ monitoring_prometheus_version }}.linux-amd64"
+  ansible.builtin.unarchive:
+    src: "https://github.com/prometheus/prometheus/releases/download/v{{ monitoring_prometheus_version }}/{{ prometheus_tarball }}.tar.gz"
+    dest: /tmp
+    remote_src: true
+    creates: "/tmp/{{ prometheus_tarball }}/prometheus"
+
+- name: Install the Prometheus binaries
+  ansible.builtin.copy:
+    src: "/tmp/prometheus-{{ monitoring_prometheus_version }}.linux-amd64/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  loop:
+    - prometheus
+    - promtool
+
+- name: Deploy the Prometheus scrape config
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ monitoring_prometheus_config_dir }}/prometheus.yml"
+    owner: prometheus
+    group: prometheus
+    mode: "0644"
+  notify: Restart prometheus
+
+- name: Deploy Prometheus systemd unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus.service
+    content: |
+      {{ ansible_managed | comment }}
+      [Unit]
+      Description=Prometheus
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=simple
+      User=prometheus
+      Group=prometheus
+      ExecStart=/usr/local/bin/prometheus \
+        --config.file={{ monitoring_prometheus_config_dir }}/prometheus.yml \
+        --storage.tsdb.path={{ monitoring_prometheus_data_dir }} \
+        --storage.tsdb.retention.time={{ monitoring_prometheus_retention }} \
+        --web.listen-address=:{{ krova_ports.prometheus }}
+      Restart=on-failure
+      NoNewPrivileges=true
+      ProtectSystem=strict
+      ProtectHome=true
+      ReadWritePaths={{ monitoring_prometheus_data_dir }}
+
+      [Install]
+      WantedBy=multi-user.target
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd (monitoring)
+
+- name: Enable and start Prometheus
+  ansible.builtin.systemd:
+    name: prometheus
+    enabled: true
+    state: started
+    daemon_reload: true
+
+# --- Grafana ---
+
+- name: Add Grafana's GPG key
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg.key
+    dest: /etc/apt/keyrings/grafana.asc
+    mode: "0644"
+
+- name: Add the Grafana apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
+    state: present
+    filename: grafana
+
+- name: Install Grafana
+  ansible.builtin.apt:
+    name: grafana
+    state: present
+    update_cache: true
+
+- name: Set Grafana's listen port
+  ansible.builtin.lineinfile:
+    path: /etc/grafana/grafana.ini
+    regexp: '^;?\s*http_port\s*='
+    line: "http_port = {{ krova_ports.grafana }}"
+    insertafter: '^\[server\]'
+
+- name: Provision the Prometheus datasource
+  ansible.builtin.copy:
+    dest: /etc/grafana/provisioning/datasources/prometheus.yml
+    content: |
+      {{ ansible_managed | comment }}
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          uid: prometheus
+          type: prometheus
+          access: proxy
+          url: http://127.0.0.1:{{ krova_ports.prometheus }}
+          isDefault: true
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart grafana-server
+
+- name: Provision the dashboard-loading config
+  ansible.builtin.copy:
+    dest: /etc/grafana/provisioning/dashboards/krovacoin.yml
+    content: |
+      {{ ansible_managed | comment }}
+      apiVersion: 1
+      providers:
+        - name: krovacoin
+          folder: KrovaCoin
+          type: file
+          options:
+            path: /var/lib/grafana/dashboards
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart grafana-server
+
+- name: Ensure the dashboards directory exists
+  ansible.builtin.file:
+    path: /var/lib/grafana/dashboards
+    state: directory
+    owner: grafana
+    group: grafana
+    mode: "0755"
+
+- name: Deploy the KrovaCoin Node dashboard
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../monitoring/grafana-dashboards/krovacoin-node.json"
+    dest: /var/lib/grafana/dashboards/krovacoin-node.json
+    owner: grafana
+    group: grafana
+    mode: "0644"
+  notify: Restart grafana-server
+
+- name: Set the Grafana admin user/password (grafana.ini, applied before first start -- the
+    alternative, the Grafana HTTP API, needs Grafana already running to call it)
+  ansible.builtin.lineinfile:
+    path: /etc/grafana/grafana.ini
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    insertafter: '^\[security\]'
+  loop:
+    - { regexp: '^;?\s*admin_user\s*=', line: "admin_user = {{ monitoring_grafana_admin_user }}" }
+    - { regexp: '^;?\s*admin_password\s*=', line: "admin_password = {{ vault_grafana_admin_password }}" }
+  notify: Restart grafana-server
+
+- name: Enable and start Grafana
+  ansible.builtin.systemd:
+    name: grafana-server
+    enabled: true
+    state: started

@@ -1,0 +1,14 @@
+{{ ansible_managed | comment }}
+{% if krova_network == 'testnet' %}
+testnet=1
+{% elif krova_network == 'regtest' %}
+regtest=1
+{% endif %}
+server=1
+listen=1
+daemon=0
+{# rpcuser/rpcpassword come from the vault, never plaintext-committed here -- see group_vars/vault.yml.example #}
+rpcuser={{ vault_krovad_rpc_user }}
+rpcpassword={{ vault_krovad_rpc_password }}
+rpcbind=127.0.0.1
+rpcallowip=127.0.0.1

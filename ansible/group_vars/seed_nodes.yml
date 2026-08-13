@@ -1,0 +1,15 @@
+---
+# Per the master plan's own order of operations (core -> explorer -> website -> web wallet ->
+# infra -> PUBLIC TESTNET PERIOD + audit -> mainnet genesis), this fleet's first real job is
+# serving the public testnet, not mainnet -- flip to `mainnet` only after the audit + legal gate
+# in the launch plan both clear.
+krova_network: testnet
+
+krova_krovad_extra_args:
+  - "-maxconnections=125"
+  - "-listenonion=0"
+  - "-disablewallet" # seed nodes route/relay only, never hold funds
+
+krova_extra_ports:
+  - port: "{{ krova_ports.krovad_p2p_testnet }}"
+    comment: krovad P2P (testnet)

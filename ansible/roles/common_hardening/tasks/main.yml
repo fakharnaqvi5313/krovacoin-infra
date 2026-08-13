@@ -1,0 +1,118 @@
+---
+- name: Ensure the non-root krova service user exists
+  ansible.builtin.user:
+    name: "{{ krova_service_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: true
+    home: "/home/{{ krova_service_user }}"
+    state: present
+
+- name: Allow the krova user to manage its own systemd units without a password
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ krova_service_user }}-systemd"
+    content: |
+      {{ krova_service_user }} ALL=(root) NOPASSWD: /usr/bin/systemctl restart krovad*, /usr/bin/systemctl status krovad*
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: Install hardening packages
+  ansible.builtin.apt:
+    name:
+      - ufw
+      - fail2ban
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# --- UFW: deny-by-default, explicit allow list only ---
+
+- name: Set UFW defaults (deny incoming, allow outgoing)
+  community.general.ufw:
+    direction: "{{ item.direction }}"
+    policy: "{{ item.policy }}"
+  loop:
+    - { direction: incoming, policy: deny }
+    - { direction: outgoing, policy: allow }
+
+- name: Rate-limit SSH (protects against brute force even before fail2ban catches it)
+  community.general.ufw:
+    rule: limit
+    port: "{{ hardening_ssh_port }}"
+    proto: tcp
+    comment: SSH
+
+- name: Allow this host's extra required ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto | default('tcp') }}"
+    comment: "{{ item.comment }}"
+  loop: "{{ hardening_extra_tcp_ports }}"
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+
+# --- fail2ban ---
+
+- name: Deploy fail2ban jail.local
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Enable and start fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    enabled: true
+    state: started
+
+# --- unattended-upgrades (idempotent even where already active, e.g. the current VPS) ---
+
+- name: Enable unattended-upgrades auto-upgrade config
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure unattended-upgrades reboot behavior
+  ansible.builtin.lineinfile:
+    path: /etc/apt/apt.conf.d/50unattended-upgrades
+    regexp: '^(//\s*)?Unattended-Upgrade::Automatic-Reboot\s'
+    line: 'Unattended-Upgrade::Automatic-Reboot "{{ hardening_unattended_upgrades_auto_reboot | lower }}";'
+    create: false
+
+- name: Set the automatic reboot time
+  ansible.builtin.lineinfile:
+    path: /etc/apt/apt.conf.d/50unattended-upgrades
+    regexp: '^(//\s*)?Unattended-Upgrade::Automatic-Reboot-Time\s'
+    line: 'Unattended-Upgrade::Automatic-Reboot-Time "{{ hardening_unattended_upgrades_auto_reboot_time }}";'
+    create: false
+  when: hardening_unattended_upgrades_auto_reboot
+
+- name: Enable and start unattended-upgrades
+  ansible.builtin.systemd:
+    name: unattended-upgrades
+    enabled: true
+    state: started
+
+# --- SSH hardening ---
+
+- name: Deploy SSH hardening drop-in
+  ansible.builtin.template:
+    src: sshd-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/99-hardening.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: "sshd -t -f %s"
+  notify: Restart sshd

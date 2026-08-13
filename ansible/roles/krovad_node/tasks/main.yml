@@ -1,0 +1,96 @@
+---
+- name: Install krovad build dependencies
+  ansible.builtin.apt:
+    name: "{{ krovad_build_deps }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Clone/update krovacoin-core
+  ansible.builtin.git:
+    repo: "{{ krova_repos.core }}"
+    dest: "{{ krovad_src_dir }}"
+    version: "{{ krovad_git_ref }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+  register: krovad_checkout
+
+- name: Check whether krovad is already built
+  ansible.builtin.stat:
+    path: "{{ krovad_src_dir }}/src/krovad"
+  register: krovad_binary
+
+# Seed nodes route/relay only (-disablewallet), so the build skips Berkeley DB entirely --
+# no wallet functionality needed, which also sidesteps Ubuntu's default libdb-dev being the
+# wrong (non-4.8) version for wallet compatibility, per krovacoin-core's own build notes.
+- name: Run autogen.sh
+  ansible.builtin.command: ./autogen.sh
+  args:
+    chdir: "{{ krovad_src_dir }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+  when: krovad_checkout.changed or not krovad_binary.stat.exists
+  changed_when: true
+
+- name: Run configure (daemon-only, no wallet, no GUI, no tests)
+  ansible.builtin.command: ./configure --disable-wallet --disable-tests --with-gui=no
+  args:
+    chdir: "{{ krovad_src_dir }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+  when: krovad_checkout.changed or not krovad_binary.stat.exists
+  changed_when: true
+
+- name: Build krovad + krova-cli
+  ansible.builtin.command: "make -j{{ ansible_processor_vcpus | default(2) }} src/krovad src/krova-cli"
+  args:
+    chdir: "{{ krovad_src_dir }}"
+  become: true
+  become_user: "{{ krova_service_user }}"
+  when: krovad_checkout.changed or not krovad_binary.stat.exists
+  changed_when: true
+
+- name: Symlink krovad/krova-cli onto PATH
+  ansible.builtin.file:
+    src: "{{ krovad_src_dir }}/src/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+    force: true
+  loop:
+    - krovad
+    - krova-cli
+
+- name: Ensure krovad data directory exists
+  ansible.builtin.file:
+    path: "{{ krovad_data_dir }}"
+    state: directory
+    owner: "{{ krova_service_user }}"
+    group: "{{ krova_service_user }}"
+    mode: "0700"
+
+- name: Deploy krovacoin.conf
+  ansible.builtin.template:
+    src: krovacoin.conf.j2
+    dest: "{{ krovad_data_dir }}/krovacoin.conf"
+    owner: "{{ krova_service_user }}"
+    group: "{{ krova_service_user }}"
+    mode: "0600"
+  notify: Restart krovad
+
+- name: Deploy krovad systemd unit
+  ansible.builtin.template:
+    src: krovad.service.j2
+    dest: /etc/systemd/system/krovad.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd (krovad_node)
+    - Restart krovad
+
+- name: Enable and start krovad
+  ansible.builtin.systemd:
+    name: krovad
+    enabled: true
+    state: started
+    daemon_reload: true

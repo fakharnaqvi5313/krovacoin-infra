@@ -1,0 +1,6 @@
+---
+# Grafana is the only piece of this meant for humans to browse directly; Prometheus itself is
+# scraped-from/queried-by Grafana on the same box (127.0.0.1), not exposed further.
+krova_extra_ports:
+  - port: "{{ krova_ports.grafana }}"
+    comment: Grafana

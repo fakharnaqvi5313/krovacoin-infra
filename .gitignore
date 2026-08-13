@@ -1,0 +1,12 @@
+# Once real secrets exist, encrypt with `ansible-vault encrypt` and this line can be dropped --
+# an ansible-vault-encrypted file is safe to commit. Ignored for now since no real vault exists yet.
+ansible/inventory/hosts.yml
+ansible/*.retry
+ansible/group_vars/vault.yml
+*.vault_pass
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.DS_Store

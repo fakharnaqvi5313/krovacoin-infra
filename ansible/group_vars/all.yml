@@ -1,0 +1,36 @@
+---
+# Shared across every host group. Naming follows the krova(coin)-* convention already
+# established across the other four repos (SSH key krovacoin_vps, db user krova, image name
+# krovacoin-website, etc.).
+
+krova_service_user: krova
+
+# Repos this fleet deploys from -- Ansible orchestrates (clone, inject secrets, `docker compose
+# up`, verify health), it doesn't reinvent the Dockerfiles/compose files those repos already ship.
+krova_repos:
+  core: https://github.com/fakharnaqvi5313/krovacoin.git
+  explorer: https://github.com/fakharnaqvi5313/krovacoin-explorer.git
+  website: https://github.com/fakharnaqvi5313/krovacoin-website.git
+  web_wallet: https://github.com/fakharnaqvi5313/-krovacoin-web-wallet.git
+
+# Ports already claimed by the live deployment -- kept stable so this fleet's config matches
+# what's actually running today rather than an idealized-but-different scheme.
+krova_ports:
+  krovad_p2p_mainnet: 42872
+  krovad_rpc_mainnet: 42873
+  krovad_p2p_testnet: 52872
+  krovad_rpc_testnet: 52873
+  explorer_web: 3000
+  # The wallet-api service's own code defaults to 8081 (see krovacoin-web-wallet/api/src/config.ts),
+  # but the box currently live at wallet-api.krovacoin.com runs it on 8090 via an env override --
+  # standardizing on the deployed value here so this fleet matches production, not the code default.
+  wallet_api: 8090
+  website: 4321
+  postgres: 5432 # loopback-only, never exposed past the host
+  node_exporter: 9100
+  krovad_exporter: 9273
+  prometheus: 9090
+  grafana: 3001
+  dnsseed_dns: 53
+
+krova_network: mainnet # overridden to testnet in group_vars/seed_nodes.yml where relevant

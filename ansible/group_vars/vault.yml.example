@@ -1,0 +1,9 @@
+---
+# Copy to vault.yml and encrypt with `ansible-vault encrypt group_vars/vault.yml` -- never commit
+# the decrypted version. This is the fix for a real gap already present on the live VPS today:
+# krovad's RPC password currently sits in plaintext in krovacoin.conf there, predating this repo.
+vault_krovad_rpc_user: krova
+vault_krovad_rpc_password: CHANGE_ME_generate_with_openssl_rand_hex_24
+
+vault_postgres_password: CHANGE_ME
+vault_grafana_admin_password: CHANGE_ME

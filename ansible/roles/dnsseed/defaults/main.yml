@@ -1,0 +1,36 @@
+---
+dnsseed_upstream_repo: https://github.com/sipa/bitcoin-seeder.git
+dnsseed_src_dir: "/home/{{ krova_service_user }}/bitcoin-seeder"
+dnsseed_build_deps:
+  - build-essential
+  - libboost-all-dev
+  - libssl-dev
+  - git
+
+# Values confirmed directly from krovacoin-core/src/chainparams.cpp -- keep these in sync by hand
+# if chainparams.cpp's pchMessageStart/nDefaultPort/genesis hashes ever change. Network-aware
+# since this fleet starts out on testnet (see group_vars/seed_nodes.yml's own comment on why) --
+# `krova_network` (group_vars/all.yml, overridden per-group) picks which set applies.
+# mainnet pchMessageStart = 0x4b,0x52,0x4f,0x56 = ASCII "KROV"; testnet = 0x74,0x6b,0x72,0x76
+dnsseed_magic_bytes: >-
+  {{ '746b7276' if krova_network == 'testnet' else '4b524f56' }}
+dnsseed_p2p_port: >-
+  {{ krova_ports.krovad_p2p_testnet if krova_network == 'testnet'
+  else krova_ports.krovad_p2p_mainnet }}
+# Informational only -- this build of bitcoin-seeder has no --genesis/checkpoint flag to pass it
+# to, but it's the correct value to hand-verify against if the tool (or a fork of it) ever adds
+# one.
+dnsseed_genesis_hash: >-
+  {{ '00000ef56932bb65700cb706c8eef59a39c3f279cc6062cdf7fc4a3b0d533f38' if krova_network == 'testnet'
+  else '000001c2f0bad388f63e3b81b05dce775b458cb99841abd82e91bba56ac261b4' }}
+
+dnsseed_hostname: dnsseed.krovacoin.com
+dnsseed_nameserver: dnsseed.krovacoin.com
+dnsseed_mailbox: hostmaster@krovacoin.com
+
+# bitcoin-seeder's own default bootstrap peer is bitcoin.sipa.be:8333 (hardcoded for Bitcoin
+# mainnet) -- without overriding it via -s, the crawler would try to speak the KROV P2P protocol
+# to a Bitcoin node and find nothing. Point it at a real, already-known-good krovad node to
+# bootstrap crawling the actual KrovaCoin network. Override to a seed-node hostname once the
+# fleet exists; the existing VPS is the only real bootstrap target today.
+dnsseed_bootstrap_peer: "169.58.129.247"

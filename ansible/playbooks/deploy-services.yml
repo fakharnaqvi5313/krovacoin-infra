@@ -1,0 +1,6 @@
+---
+- name: Deploy the explorer + wallet-api + website stacks
+  hosts: app_host
+  roles:
+    - explorer_stack
+    - website_stack

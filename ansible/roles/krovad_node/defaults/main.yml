@@ -1,0 +1,17 @@
+---
+krovad_git_ref: krovacoin-main
+krovad_src_dir: "/home/{{ krova_service_user }}/krovacoin-core"
+krovad_data_dir: "/home/{{ krova_service_user }}/.krovacoin"
+krovad_build_deps:
+  - build-essential
+  - libtool
+  - autotools-dev
+  - automake
+  - pkg-config
+  - git
+  - libssl-dev
+  - libevent-dev
+  - bsdmainutils
+  - libboost-all-dev
+  - libminiupnpc-dev
+  - libzmq3-dev

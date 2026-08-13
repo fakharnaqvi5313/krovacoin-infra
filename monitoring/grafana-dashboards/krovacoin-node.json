@@ -1,0 +1,115 @@
+{
+  "title": "KrovaCoin Node",
+  "uid": "krovacoin-node",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "timezone": "utc",
+  "time": { "from": "now-6h", "to": "now" },
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "instance",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "query": "label_values(krovad_rpc_up, instance)",
+        "multi": true,
+        "includeAll": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "RPC reachable",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "krovad_rpc_up{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Chain height",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "krovad_block_height{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "description": "A stalled height on one node while others advance is the exact symptom of the superblock-height staking bug this project fixed -- see krovad_last_attempt_age below for the earlier warning sign."
+    },
+    {
+      "id": 3,
+      "title": "Peer count",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "krovad_peer_count{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }]
+    },
+    {
+      "id": 4,
+      "title": "Stake weight (stakeable balance, KROV)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "krovad_staking_balance_krov{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }]
+    },
+    {
+      "id": 5,
+      "title": "Seconds since last stake attempt",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "krovad_last_attempt_age_seconds{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "description": "This is the earliest signal a staking node has stalled -- a healthy staking node keeps this small (well under a minute); it growing without bound is exactly what a dead ThreadStakeMinter looked like before this project's fix. Reads as a large ~1.7e9 (epoch-scale) baseline on a node that has never attempted a stake at all, not a bug -- see the exporter's own comment.",
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 6,
+      "title": "Superblock: current height is a payout height",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "krovad_is_superblock_height{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "no" }, "1": { "text": "YES", "color": "yellow" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Superblock: scheduled Staking Rewards Pool payout (KROV)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "krovad_superblock_scheduled_payout_krov{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "description": "Non-zero only at an actual superblock height -- confirms the pool-operator's payout tooling (getsuperblockinfo) has something to act on before the height is mined."
+    },
+    {
+      "id": 8,
+      "title": "Node up (node_exporter)",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "up{job=\"node\", instance=~\"$instance\"}", "legendFormat": "{{instance}}" }]
+    },
+    {
+      "id": 9,
+      "title": "krovad_exporter scrape duration",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "krovad_scrape_duration_seconds{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    }
+  ]
+}
